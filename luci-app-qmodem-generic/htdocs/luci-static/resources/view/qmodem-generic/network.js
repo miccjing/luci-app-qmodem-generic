@@ -361,10 +361,21 @@ return view.extend({
 			'.mt-net-row:last-child{border-bottom:0}',
 			'.mt-net-row span:first-child{color:var(--qm-text-muted);font-weight:600}',
 			'.mt-net-row strong{color:var(--qm-text);font-weight:750;text-align:right;word-break:break-word;font-variant-numeric:tabular-nums}',
-			'.mt-band-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:8px;margin:12px 0}',
-			'.mt-band-option{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:48px;padding:8px 4px;border:1px solid var(--qm-glass-inner-border);border-radius:12px;background:var(--qm-glass-inner);cursor:pointer;font-size:12.5px;font-weight:750;font-variant-numeric:tabular-nums;text-align:center;transition:all .18s cubic-bezier(.16,1,.3,1);-webkit-user-select:none;user-select:none}',
-			'.mt-band-option:hover{border-color:var(--qm-accent);background:#fff;transform:translateY(-1px);box-shadow:0 4px 12px rgba(0,114,245,0.1)}',
-			'.mt-band-option.checked{border-color:var(--qm-accent);background:var(--qm-accent-soft);color:var(--qm-accent);box-shadow:0 4px 14px rgba(0,114,245,0.18), inset 0 0 0 1px var(--qm-accent)}',
+			/* Keep each label and its native checkbox together in a responsive grid. */
+			'#view .mt-net .mt-band-options{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,64px),1fr));gap:8px;margin:12px 0;min-width:0}',
+			'#view .mt-net .mt-control-card .mt-band-options{grid-template-columns:repeat(auto-fit,minmax(min(100%,60px),1fr))}',
+			'#view .mt-net .mt-band-option{display:flex;position:relative;align-items:center;justify-content:center;box-sizing:border-box;',
+			'min-width:0;min-height:40px;width:auto;margin:0;padding:6px 2px;cursor:pointer;font-size:13px;font-weight:600;line-height:1.4;font-variant-numeric:tabular-nums;',
+			'border-radius:var(--fm-radius-sm,var(--qm-radius-xs))!important;background:var(--qm-surface-2)!important;color:var(--qm-text)!important;',
+			'border:1px solid var(--qm-border-strong)!important;box-shadow:none!important;backdrop-filter:none!important;transform:none!important;user-select:none}',
+			'#view .mt-net .mt-band-option.checked{background:var(--qm-accent-soft)!important;color:var(--fm-accent-strong,var(--qm-accent))!important;border-color:var(--qm-accent)!important}',
+			'#view .mt-net .mt-band-option:hover,#view .mt-net .mt-band-option:focus-within{outline:2px solid var(--qm-accent);outline-offset:1px}',
+			'#view .mt-net .mt-band-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:12px}',
+			'#view .mt-net .mt-band-heading>div:first-child{flex:1 1 260px;min-width:0;overflow-wrap:anywhere}',
+			'#view .mt-net .mt-band-heading>div:last-child{flex-wrap:wrap;white-space:nowrap}',
+			'#view .mt-net .mt-net-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}',
+			'@media(max-width:1100px){#view .mt-net .mt-net-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}',
+			'@media(max-width:540px){#view .mt-net .mt-band-options{grid-template-columns:repeat(auto-fill,minmax(48px,1fr));gap:6px}#view .mt-net .mt-band-option{min-height:44px}#view .mt-net .mt-net-metrics{grid-template-columns:1fr}}',
 			'.mt-band-option input{position:absolute;width:0;height:0;opacity:0;pointer-events:none}',
 			'.mt-scan-panel{margin-top:14px;padding:18px;border-radius:16px;background:rgba(15,23,42,0.96);color:#38bdf8;box-shadow:0 12px 30px rgba(0,0,0,0.25), inset 0 1px 1px rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.1)}',
 			'.mt-scan-raw{margin:0;font:12px/1.65 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;max-height:300px;overflow:auto}',
@@ -388,7 +399,7 @@ return view.extend({
 	metricGauge: function(label, kind, rawValue, unit) {
 		var n = num(rawValue), has = !isNaN(n), pct = 0, cls = 'unknown', ql = '';
 		if (!has) return null;
-		var tags = { excellent: _('Optimal'), good: _('Good'), fair: _('Fair'), weak: _('Poor') };
+		var tags = { excellent: _('优秀'), good: _('良好'), fair: _('一般'), weak: _('较弱') };
 		var strokeColor = '#94a3b8';
 		if (has) {
 			if (kind === 'rsrp') { pct = (n + 120) * 2.5; cls = n >= -80 ? 'excellent' : n >= -90 ? 'good' : n >= -100 ? 'fair' : 'weak'; }
@@ -415,7 +426,7 @@ return view.extend({
 		return E('div', { 'class': 'mt-net-card mt-net-metric-card' }, [
 			E('div', { 'class': 'mt-net-metric-head' }, [
 				E('span', { 'class': 'mt-net-metric-label' }, label),
-				E('span', { 'class': 'mt-net-qual ' + cls }, ql || _('Unk'))
+				E('span', { 'class': 'mt-net-qual ' + cls }, ql || _('未知'))
 			]),
 			E('div', { 'class': 'mt-gauge-svg-box' }, [
 				svgNode(svgStr),
@@ -575,7 +586,7 @@ return view.extend({
 		}, _('应用锁定'));
 
 		return E('section', { 'class': 'mt-net-card', 'style': 'margin-bottom:14px' }, [
-			E('div', { 'style': 'display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px' }, [
+			E('div', { 'class': 'mt-band-heading' }, [
 				E('div', {}, [
 					E('h3', { 'style': 'font-size:15px;font-weight:750;margin:0 0 4px;color:var(--qm-text)' }, [
 						bandClassLabel(bandClass),

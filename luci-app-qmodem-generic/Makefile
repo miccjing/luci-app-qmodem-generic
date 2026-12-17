@@ -14,7 +14,7 @@ LUCI_MINIFY_JS:=0
 
 PKG_NAME:=luci-app-qmodem-generic
 PKG_VERSION:=3.0.0
-PKG_RELEASE:=7
+PKG_RELEASE:=9
 PKG_LICENSE:=Apache-2.0
 PKG_MAINTAINER:=LianXia233
 
@@ -26,7 +26,7 @@ LUCI_DESCRIPTION:=Generic beautified LuCI Web UI for QModem: all modem data and 
 	support definitions (qmodem_support), each with its own backend script.
 # 兼容 23.05 / 24.10 的 opkg/IPK 与 25.12+ 的 apk；依赖由各版本 SDK 解析。
 # jq/jsonfilter 为模组支持库与流量统计脚本直接使用，显式声明。
-LUCI_DEPENDS:=+luci-base +qmodem +jq +jsonfilter
+LUCI_DEPENDS:=+luci-base +qmodem +qmodem_monitor +jq +jsonfilter
 LUCI_PKGARCH:=all
 
 # 除 LuCI 资源外，本包附带两个后台组件（均只依赖 QModem 官方接口）：

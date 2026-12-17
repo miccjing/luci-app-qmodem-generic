@@ -513,6 +513,10 @@ return view.extend({
 			var nr = (nbData && Array.isArray(nbData.NR)) ? nbData.NR : [];
 			var lte = (nbData && Array.isArray(nbData.LTE)) ? nbData.LTE : [];
 			var rows = [];
+			function metric(value, fallback) {
+				if (value == null || value === '') value = fallback;
+				return value == null || value === '' ? '--' : String(value);
+			}
 			function addRows(list, rat) {
 				list.forEach(function(c) {
 					if (!c || (c.pci == null && c.arfcn == null)) return;
@@ -521,8 +525,8 @@ return view.extend({
 						E('td', {}, String(c.pci != null && c.pci !== '' ? c.pci : '--')),
 						E('td', {}, String(c.arfcn != null && c.arfcn !== '' ? c.arfcn : '--')),
 						E('td', {}, String(c.band != null && c.band !== '' ? c.band : '--')),
-						E('td', {}, c.ss_rsrp != null && c.ss_rsrp !== '' ? String(c.ss_rsrp) + ' (上报)' : '--'),
-						E('td', {}, c.ss_sinr != null && c.ss_sinr !== '' ? String(c.ss_sinr) + ' (上报)' : '--')
+						E('td', {}, metric(c.ss_rsrp, c.rsrp)),
+						E('td', {}, metric(c.ss_sinr, c.sinr))
 					]));
 				});
 			}
@@ -537,10 +541,9 @@ return view.extend({
 			]);
 
 			if (!rows.length) {
-				rows.push(E('tr', {}, [
-					E('td', { 'colspan': '6', 'style': 'text-align:center;color:var(--mt5700-text-muted);padding:10px 0;' },
-						'后端未上报邻区信息 (get_neighborcell)')
-				]));
+				box.textContent = nbData && (Array.isArray(nbData.NR) || Array.isArray(nbData.LTE))
+					? '模组当前未上报邻区，可稍后重查。' : '邻区接口未返回有效数据，请重试。';
+				return;
 			}
 
 			box.replaceChildren(E('div', { 'class': 'mt5700-table-wrapper' }, [
@@ -608,6 +611,15 @@ return view.extend({
 		// Main Anime Container
 		var layout = E('div', { 'class': 'mt-anime-container mt5700-page qm-app' + (enter ? ' qm-enter' : '') });
 
+		layout.appendChild(E('style', {}, [
+			'#view .mt5700-page .mt-card-head{display:flex!important;flex-wrap:wrap!important;height:auto!important;gap:8px 12px!important;justify-content:space-between;align-items:center}',
+			'#view .mt5700-page .mt-card-head>*{flex:0 0 auto!important;min-width:0!important;max-width:100%!important;width:max-content!important;box-sizing:border-box;position:static!important;white-space:normal!important;overflow-wrap:anywhere;margin:0!important}',
+			'#view .mt5700-page .mt-card-head span{min-width:0;white-space:normal!important;overflow-wrap:anywhere}',
+			'#view .mt5700-page .mt-card-head svg{flex:none}',
+			'#view #neighbor-box table{min-width:0!important;width:100%;font-size:12px}',
+			'#view #neighbor-box :is(td,th){padding:6px 3px!important;text-align:center}'
+		].join('')));
+
 		// 0. Soft Anime Hero Card (Streamlined & Compact)
 		/* 副标题改为真实数据摘要（制式/频段/CA/运营商），不再是写死文案；
 		   数据异步到达前显示读取占位。徽标与型号 tag 同样留 id 供异步填充。 */
@@ -633,13 +645,7 @@ return view.extend({
 				])
 			]),
 			E('div', { 'class': 'mt-hero-right', 'style': 'display:flex;align-items:center;gap:14px;' }, [
-				modemBar,
-				/* 看板娘必须包在 .mt-mascot-avatar 圆容器里：全局 CSS 给裸
-				   .mt-mascot-img 施加 width/height:100%!important（为「容器内
-				   填充图」设计），裸图会按固有尺寸渲染，把英雄栏撑到 300px+ */
-				E('div', { 'class': 'mt-mascot-avatar' }, [
-					E('img', { 'class': 'mt-mascot-img', 'src': '/luci-static/resources/qmodem-generic/mascot.png', 'alt': 'Mascot' })
-				])
+				modemBar
 			])
 		]);
 		layout.appendChild(heroCard);
@@ -887,11 +893,15 @@ return view.extend({
 			E('div', { 'class': 'mt-card-head', 'style': 'margin-top:16px;' }, [
 				E('div', { 'class': 'mt-card-title' }, [
 					svgIcon('band'),
-					E('span', {}, '邻区列表 (get_neighborcell 原样上报)')
-				])
+					E('span', {}, '邻区列表')
+				]),
+				E('button', { 'type': 'button', 'class': 'btn', 'click': function() {
+					if (!self._neighborStarted || self._neighborBusy) return;
+					loadNeighbors();
+				} }, '重查')
 			]),
 			E('div', { 'id': 'neighbor-box', 'style': 'font-size:12px;color:var(--mt5700-text-muted);padding:6px 0;' },
-				'邻区扫描中…（重度 AT 操作，首屏后异步获取）')
+				'正在查询邻区…')
 		]);
 		midGrid.appendChild(chartCard);
 
@@ -1038,22 +1048,25 @@ return view.extend({
 
 		/* 邻区扫描：整个页面生命周期只扫一次（重度 AT 操作），结果缓存，
 		   原地重渲染后直接用缓存重建表格 */
+		function loadNeighbors() {
+			if (self._neighborBusy || !self.section) return;
+			self._neighborBusy = true;
+			if (self._live.neighborBox) self._live.neighborBox.textContent = '正在查询邻区…';
+			controls.getNeighborCellFresh(self.section).then(function(nb) {
+				self._neighborData = (nb && nb.neighborcell) || {};
+				buildNeighborTableInto(self._live.neighborBox, self._neighborData);
+			}).catch(function() {
+				self._neighborData = null;
+				if (self._live.neighborBox) self._live.neighborBox.textContent = '邻区查询失败，请重试。';
+			}).finally(function() { self._neighborBusy = false; });
+		}
 		if (self._neighborData) {
 			buildNeighborTableInto(self._live.neighborBox, self._neighborData);
 		} else if (!self._neighborStarted) {
 			self._neighborStarted = true;
 			window.setTimeout(function() {
-				controls.getNeighborCell(self.section).then(function(nb) {
-					self._neighborData = (nb && nb.neighborcell) || {};
-					var live = self._live;
-					if (live && live.root && live.root.isConnected && live.neighborBox)
-						buildNeighborTableInto(live.neighborBox, self._neighborData);
-				}).catch(function() {
-					var live = self._live;
-					if (live && live.root && live.root.isConnected && live.neighborBox)
-						live.neighborBox.textContent = '邻区扫描失败（后端未响应），可刷新重试';
-				});
-			}.bind(this), 1500);
+				if (!self._neighborData && self._live && self._live.root.isConnected) loadNeighbors();
+			}, 1500);
 		}
 
 		/* 异步数据采集：首屏骨架已画完，这里才开始 collectData；

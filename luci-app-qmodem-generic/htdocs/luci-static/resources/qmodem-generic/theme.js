@@ -9,9 +9,9 @@
  *      openwrt-2020 / 各 fork 的暗色变体 …）——所有颜色一律走 CSS 变量：
  *      优先取主题自带的变量（--background-color-* / --border-color-* /
  *      --text-color-* / --success-color …），取不到才用内置 fallback 调色板。
- *      主色默认蓝绿渐变，也可选择其它配色或跟随 LuCI 主色。
+ *      主色跟随 LuCI，优先使用 Furina 主题变量。
  *   2) 明/暗自适应：JS 探测主题底色亮度，给 body 加 qm-app / qm-dark，
- *      fallback 调色板随之切换；手动选择明暗时采用对应表面与文字令牌。
+ *      Furina 切换明暗时同步更新页面。
  *   3) 响应式：一套栅格 + 四个断点（1280 / 1024 / 820 / 560），卡片、表单、
  *      表格、SMS 会话、终端在手机上一律可用，触摸目标 ≥ 38px。
  *   4) 旧类适配：历史视图的 mt-* / qm-* / mtconn-* 等私有类名由本层统一"换肤"，
@@ -32,7 +32,7 @@
 
 var CSS_TOKENS = [
 	/* 亮色（默认） - 白色毛玻璃 (White Frosted Glass) */
-	'.qm-app{',
+	'body.qm-app{',
 	'--qm-maxw:1360px;--qm-gap:16px;--qm-radius:18px;--qm-radius-sm:12px;--qm-radius-xs:8px;',
 	'--qm-surface:rgba(255,255,255,0.78);',
 	'--qm-surface-2:rgba(255,255,255,0.52);',
@@ -119,7 +119,7 @@ var CSS_TOKENS = [
 	/* 浏览器支持 color-mix 时，半透明/渐变令牌全部从主题主色实时派生，
 	 * 主题换主色（如 argon 的 #5e72e4）本插件的强调色也会跟着变。 */
 	'@supports (background:color-mix(in srgb,red 50%,blue)){',
-	'.qm-app{',
+	'body.qm-app{',
 	'--qm-accent-soft:color-mix(in srgb,var(--qm-accent) 12%,var(--qm-surface));',
 	'--qm-accent-border:color-mix(in srgb,var(--qm-accent) 34%,var(--qm-surface));',
 	'--qm-ok-soft:color-mix(in srgb,var(--qm-ok) 12%,var(--qm-surface));',
@@ -147,8 +147,8 @@ var CSS_BASE = [
 	'.qm-app .mt-hardware,.qm-app .mt-terminal,.qm-app .mt-ui-page{width:100%;max-width:var(--qm-maxw);margin:0 auto}',
 	'.qm-app h1,.qm-app h2,.qm-app h3,.qm-app h4{margin:0;color:var(--qm-text);line-height:1.32}',
 	'.qm-app p{margin:0}',
-	'.qm-app a{color:var(--qm-accent);text-decoration:none}',
-	'.qm-app a:hover{text-decoration:underline}',
+	'.qm-app #view a{color:var(--qm-accent);text-decoration:none}',
+	'.qm-app #view a:hover{text-decoration:underline}',
 	'.qm-app hr{border:0;border-top:1px solid var(--qm-border-soft);margin:14px 0}',
 	/* 数字/指标统一等宽数字，避免跳动 */
 	'.qm-app strong,.qm-app b{color:var(--qm-text)}',
@@ -161,63 +161,9 @@ var CSS_BASE = [
 	'@keyframes qmAuroraFloat{0%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(32px,24px,0) scale(1.08)}100%{transform:translate3d(-24px,36px,0) scale(0.96)}}'
 ].join('');
 
-/* 独立配色保留 LuCI 的明暗表面；只有手动选择明暗时才覆盖表面令牌。 */
-var PALETTES = [
-	{ id: 'ocean', name: '蓝绿渐变', sub: '默认 · 海蓝与翠绿', gradient: 'linear-gradient(115deg,#0866c4,#087f70)' },
-	{ id: 'blue', name: '清爽蓝', sub: '简洁明亮的蓝色', gradient: 'linear-gradient(115deg,#0755a8,#1678cc)' },
-	{ id: 'violet', name: '暮光紫', sub: '柔和的紫色渐变', gradient: 'linear-gradient(115deg,#6041ae,#8a4387)' },
-	{ id: 'forest', name: '森林绿', sub: '深绿与青绿', gradient: 'linear-gradient(115deg,#146b54,#119690)' },
-	{ id: 'sunset', name: '落日橙', sub: '琥珀与暖橙', gradient: 'linear-gradient(115deg,#b45d0a,#d07326)' },
-	{ id: 'rose', name: '莓果红', sub: '玫红与莓紫', gradient: 'linear-gradient(115deg,#ad3865,#894596)' },
-	{ id: 'custom', name: '自定义颜色', sub: '自行挑选渐变两端颜色', gradient: 'linear-gradient(115deg,var(--qm-custom-start,#0755a8),var(--qm-custom-end,#087f70))' },
-	{ id: 'follow', name: '跟随系统主题', sub: '使用 LuCI 的主色', gradient: 'linear-gradient(115deg,#64748b,#94a3b8)' }
-];
-var CSS_PALETTES = [
-	'.qm-app[data-qm-palette="ocean"]{--qm-accent:#0878cf;--qm-accent-2:#08a6ac;--qm-accent-3:#07856d;',
-	'--qm-accent-gradient:linear-gradient(115deg,#0866c4 0%,#087d9c 52%,#087f70 100%);',
-	'--qm-hero-gradient:linear-gradient(115deg,#0754a6 0%,#087d9c 52%,#087f70 100%)}',
-	'.qm-app[data-qm-palette="blue"]{--qm-accent:#096bd0;--qm-accent-2:#38a7df;--qm-accent-3:#2868bd;',
-	'--qm-accent-gradient:linear-gradient(115deg,#0755a8,#1678cc);--qm-hero-gradient:linear-gradient(115deg,#064b96,#126bb8)}',
-	'.qm-app[data-qm-palette="violet"]{--qm-accent:#7750c4;--qm-accent-2:#a574d6;--qm-accent-3:#b75c94;',
-	'--qm-accent-gradient:linear-gradient(115deg,#6041ae,#8a4387);--qm-hero-gradient:linear-gradient(115deg,#4f338f,#803c7d)}',
-	'.qm-app[data-qm-palette="forest"]{--qm-accent:#117c66;--qm-accent-2:#119690;--qm-accent-3:#146b54;',
-	'--qm-accent-gradient:linear-gradient(115deg,#146b54,#119690);--qm-hero-gradient:linear-gradient(115deg,#125d4e,#117d78)}',
-	'.qm-app[data-qm-palette="sunset"]{--qm-accent:#a95a0d;--qm-accent-2:#d07326;--qm-accent-3:#ad511f;',
-	'--qm-accent-gradient:linear-gradient(115deg,#b45d0a,#d07326);--qm-hero-gradient:linear-gradient(115deg,#96500a,#af5419)}',
-	'.qm-app[data-qm-palette="rose"]{--qm-accent:#b34072;--qm-accent-2:#a64eae;--qm-accent-3:#894596;',
-	'--qm-accent-gradient:linear-gradient(115deg,#ad3865,#894596);--qm-hero-gradient:linear-gradient(115deg,#932f5d,#763b88)}',
-	'.qm-app[data-qm-palette="custom"]{--qm-accent:var(--qm-custom-start);--qm-accent-2:var(--qm-custom-end);--qm-accent-3:var(--qm-custom-end);',
-	'--qm-accent-gradient:linear-gradient(115deg,var(--qm-custom-start),var(--qm-custom-end));',
-	'--qm-hero-gradient:linear-gradient(115deg,var(--qm-custom-start),var(--qm-custom-end))}',
-	'.qm-app[data-qm-tone="light"]{--qm-surface:#fff;--qm-surface-2:#f3f6f9;--qm-surface-3:#e9eef4;--qm-glass:#fff;',
-	'--qm-border:#d7e0e8;--qm-border-soft:#e6edf3;--qm-border-strong:#aabac9;',
-	'--qm-text:#162b3d;--qm-text-soft:#425669;--qm-text-muted:#65798b}',
-	'.qm-app[data-qm-tone="dark"]{--qm-surface:#161f29;--qm-surface-2:#1d2935;--qm-surface-3:#253443;--qm-glass:#161f29;',
-	'--qm-border:#344353;--qm-border-soft:#293847;--qm-border-strong:#62778b;',
-	'--qm-text:#e7f0f8;--qm-text-soft:#c1cfdd;--qm-text-muted:#98aabc}',
-	'.qm-app.qm-dark[data-qm-palette="ocean"]{--qm-accent:#54c6ec;--qm-accent-2:#59d6ce;--qm-accent-3:#5ad7b1}',
-	'.qm-app.qm-dark[data-qm-palette="blue"]{--qm-accent:#74b9ff;--qm-accent-2:#76d4ff}',
-	'.qm-app.qm-dark[data-qm-palette="violet"]{--qm-accent:#b7a1ff;--qm-accent-2:#d2a6ed}',
-	'.qm-app.qm-dark[data-qm-palette="forest"]{--qm-accent:#61d4b6;--qm-accent-2:#5bdfd1}',
-	'.qm-app.qm-dark[data-qm-palette="sunset"]{--qm-accent:#f4b65e;--qm-accent-2:#ffc78d}',
-	'.qm-app.qm-dark[data-qm-palette="rose"]{--qm-accent:#f39abc;--qm-accent-2:#d3a2ed}'
-].join('');
-
-var CSS_APPEARANCE = [
-	'.qm-app .qm-appearance-card{margin-bottom:16px}',
+var CSS_TOPOLOGY = [
 	'.qm-app .qm-btn-primary,.qm-app .mt-sys-btn-primary,.qm-app .mtconn-btn-primary,.qm-app .mt-sms-btn-primary,',
 	'.qm-app .cbi-button-apply,.qm-app .cbi-button-action{background:var(--qm-accent-gradient);border-color:transparent;color:var(--qm-on-accent)}',
-	'.qm-app .qm-appearance-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px;margin:14px 0}',
-	'.qm-app .qm-palette-option{display:flex;flex-direction:column;align-items:stretch;gap:6px;min-width:0;padding:12px;',
-	'border:1px solid var(--qm-border);border-radius:12px;background:var(--qm-surface);color:var(--qm-text);text-align:left;cursor:pointer}',
-	'.qm-app .qm-palette-option.is-selected{border-color:var(--qm-accent);box-shadow:0 0 0 2px var(--qm-accent-soft);background:var(--qm-surface-2)}',
-	'.qm-app .qm-palette-swatch{display:block;height:38px;border-radius:8px;margin-bottom:3px;background:var(--qm-preview-gradient)}',
-	'.qm-app .qm-palette-option strong{font-size:13px;line-height:1.5;white-space:normal}',
-	'.qm-app .qm-palette-option small{font-size:11.5px;color:var(--qm-text-muted);line-height:1.5}',
-	'.qm-app .qm-custom-colors{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:12px 0 14px}',
-	'.qm-app .qm-custom-colors label{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--qm-text-soft)}',
-	'.qm-app .qm-custom-colors input[type="color"]{width:52px;height:38px;border:1px solid var(--qm-border);border-radius:8px;padding:3px;background:var(--qm-surface);cursor:pointer}',
-	'.qm-app .qm-appearance-status{font-size:12px;color:var(--qm-text-muted);line-height:1.6;margin-top:10px}',
 	'.qm-app .qm-topology{display:grid;grid-template-columns:minmax(0,1fr) 54px minmax(0,1fr) 54px minmax(0,1fr);align-items:center;padding:18px 0 6px;width:100%;min-width:0}',
 	'.qm-app .qm-topology-node{display:flex;align-items:center;gap:13px;min-width:0;min-height:92px;padding:16px;',
 	'border:1px solid var(--qm-border);border-radius:14px;background:var(--qm-surface-2)}',
@@ -651,47 +597,205 @@ var CSS_PAGE_TITLES = [
 	'.qm-app h2.qm-page-title>.qm-page-title-icon{width:22px;height:22px;flex-basis:22px}}'
 ].join('');
 
-var QM_CSS = [ CSS_TOKENS, CSS_PALETTES, CSS_BASE, CSS_COMPONENTS, CSS_LEGACY, CSS_ENTER, CSS_APPEARANCE, CSS_RESPONSIVE, CSS_NAV_TABS, CSS_PAGE_TITLES ].join('\n');
+/* Keep all LuCI navigation outside the modem color overrides. */
+var CSS_LUCI = [
+	'body.qm-app #view{',
+	'--qm-accent:var(--fm-accent,var(--primary-color,#2f7fe0));--qm-accent-2:var(--fm-accent-strong,var(--qm-accent));',
+	'--qm-accent-3:var(--qm-accent);--qm-accent-gradient:linear-gradient(115deg,var(--qm-accent),var(--qm-accent-2));',
+	'--mt5700-accent:var(--qm-accent);--mt5700-text:var(--qm-text);--mt5700-text-secondary:var(--qm-text-muted);',
+	'--mt5700-text-muted:var(--qm-text-muted);--mt5700-card-bg:var(--qm-glass);--mt5700-card-bg-hover:var(--qm-surface);',
+	'--mt5700-border:var(--qm-border);--mt5700-glass:var(--qm-glass-blur)}',
+	'body.qm-app.qm-furina #view{',
+	'--qm-text:var(--fm-text,inherit);--qm-text-muted:var(--fm-text-2,currentColor);',
+	'--qm-glass:var(--fm-glass,var(--fm-card));--qm-surface:var(--fm-card-solid);--qm-surface-2:var(--fm-card);',
+	'--qm-surface-3:var(--fm-card-2);--qm-border:var(--fm-border);--qm-border-soft:var(--fm-card-edge);',
+	'--qm-primary:var(--qm-accent);--qm-glass-bg:var(--qm-glass);--qm-glass-border:var(--fm-border);--qm-glass-shadow:var(--fm-shadow);--qm-glass-blur:var(--qm-native-blur,none);',
+	'--qm-hero-gradient:var(--qm-accent-gradient);--qm-accent-soft:var(--fm-accent-t)}',
+	'.qm-app #view .mt-hardware-head h2{color:var(--qm-text)!important;-webkit-text-fill-color:currentColor!important}',
+	'.qm-app #view .mt-hardware-head .qm-page-title-icon{color:var(--qm-accent)}',
+	'.qm-app #view .qm-ambient-orb,.qm-app #view [class*="bg-glow"],.qm-app #view .mt5700-app::before{display:none!important}'
+].join('');
+
+/* Bootstrap: use native LuCI colors without changing the navigation or other apps. */
+var CSS_BOOTSTRAP = [
+	'body.qm-app.qm-bootstrap #view{',
+	'--qm-accent:var(--primary-color-high);--qm-accent-2:var(--primary-color-medium);',
+	'--qm-primary:var(--qm-accent);--qm-accent-gradient:var(--qm-accent);--qm-on-accent:var(--on-primary-color);',
+	'--qm-ok:var(--success-color-high);--qm-danger:var(--error-color-high);--qm-warn:var(--warn-color-high);',
+	'--qm-text:var(--text-color-high);--qm-text-soft:var(--text-color-medium);--qm-text-muted:var(--text-color-medium);',
+	'--qm-surface:var(--background-color-high);--qm-surface-2:var(--background-color-medium);--qm-surface-3:var(--background-color-low);',
+	'--qm-border:var(--border-color-medium);--qm-border-soft:var(--border-color-low);--qm-border-strong:var(--border-color-high);',
+	'--qm-glass:var(--qm-surface);--qm-glass-bg:var(--qm-surface);--qm-glass-border:var(--qm-border);',
+	'--qm-glass-inner:var(--qm-surface-2);--qm-glass-inner-border:var(--qm-border-soft);--qm-glass-blur:none;',
+	'--qm-hero-gradient:var(--qm-surface);--qm-on-hero:var(--qm-text);--qm-surface-gradient:var(--qm-surface);',
+	'--qm-shadow:none;--qm-shadow-md:none;--qm-shadow-lg:none;--qm-glass-shadow:none;',
+	'--qm-radius:4px;--qm-radius-sm:4px;--qm-radius-xs:3px;--mt5700-card-bg-hover:var(--qm-surface-2);',
+	'--qm-accent-soft:color-mix(in srgb,var(--qm-accent) 10%,var(--qm-surface));',
+	'--qm-accent-border:color-mix(in srgb,var(--qm-accent) 35%,var(--qm-surface));color:var(--qm-text)}',
+	'.qm-bootstrap #view :is(.mt-hardware,.mt-net,.mt-system,.mt-sms,.mt-terminal,.mt5700-page,.mtconn-page){font-family:inherit}',
+	'.qm-bootstrap #view :is(.qm-card,.mt-adv-card,.mt-control-card,.mt-ui-card,.mt-net-card,.mt-system-card,.mt-diag-card,',
+	'.mtconn-card,.mt-info-card,.mt5700-card,.mt5700-hero-card,.mt-ui-hero,.mt-terminal-hero,.mtconn-hero,.mt-net-hero,',
+	'.mt-system-hero,.mt-sms-hero,.mt-adv-hero,.mt-diag-hero,.qm-topology-node){',
+	'background:var(--qm-surface)!important;color:var(--qm-text)!important;border:1px solid var(--qm-border)!important;',
+	'border-radius:4px!important;box-shadow:none!important;backdrop-filter:none!important;transform:none!important}',
+	'.qm-bootstrap #view h2.qm-page-title{font-size:20px!important;font-weight:600!important;color:var(--qm-text)!important}',
+	'.qm-bootstrap #view .qm-page-title-icon{color:var(--qm-accent)}',
+	'.qm-bootstrap #view :is(.mt-terminal-hero,.mtconn-hero,.mt-net-hero,.mt-system-hero,.mt-sms-hero,.mt-adv-hero,.mt-diag-hero) :is(p,.mt-diag-sub){',
+	'color:var(--qm-text-muted)!important;-webkit-text-fill-color:currentColor!important}',
+	'.qm-bootstrap #view :is(.qm-topology-number,.qm-btn,.mt5700-btn,.mt-control-btn,.cbi-button,select,textarea,input[type=text],input[type=number]){',
+	'border-radius:3px!important;box-shadow:none!important}',
+	'.qm-bootstrap #view :is(.qm-topology-number,.qm-btn-primary,.mt-adv-btn-primary,.mt-sms-btn-primary,.mt-sys-btn-primary,',
+	'.mt5700-btn-primary,.mtconn-btn-primary,.cbi-button-apply,.cbi-button-action){',
+	'background:var(--qm-accent)!important;color:var(--on-primary-color)!important;border-color:var(--qm-accent)!important}',
+	'.qm-bootstrap #view button:not(:disabled):is(.qm-btn-primary,.mt-adv-btn-primary,.mt-sms-btn-primary,.mt-sys-btn-primary,',
+	'.mt5700-btn-primary,.mtconn-btn-primary,.cbi-button-apply,.cbi-button-action):hover{background:var(--primary-color-medium)!important}'
+].join('');
+
+/* Shared LuCI surfaces. Leave alerts, terminal output and signal colors intact. */
+var PAGE_HEADERS = HERO_CLASSES.concat(['mt5700-hero-card', 'mt-hero-card']);
+var PAGE_CARDS = CARD_CLASSES.filter(function(name) {
+	return ['mt-band-option', 'mt-scan-panel', 'mt-control-state-current'].indexOf(name) < 0;
+}).concat(PAGE_HEADERS, ['mt-card', 'mt5700-card', 'mt5700-sms-layout', 'qm-card']);
+var CSS_SURFACES = [
+	'body.qm-app #view{--qm-panel:var(--qm-native-bg,var(--fm-liquid-card,var(--background-color-high,var(--qm-glass))));',
+	'--qm-panel-radius:var(--qm-native-radius,var(--fm-radius,var(--qm-radius)));--qm-panel-shadow:var(--qm-native-shadow,none);',
+	'--qm-on-hero:var(--qm-text);--qm-hero-gradient:var(--qm-panel);--qm-text-soft:var(--fm-text-2,var(--text-color-medium,var(--qm-text-muted)))}',
+	'body.qm-app #view :is(.' + PAGE_CARDS.join(',.') + '){',
+	'min-width:0;transition:none!important;background:var(--qm-panel)!important;border:var(--qm-native-border,1px solid var(--qm-border))!important;',
+	'border-radius:var(--qm-panel-radius)!important;box-shadow:var(--qm-panel-shadow)!important;',
+	'color:var(--qm-text)!important;backdrop-filter:var(--qm-native-blur,none)!important;',
+	'-webkit-backdrop-filter:var(--qm-native-blur,none)!important;transform:none!important}',
+	'body.qm-app #view :is(.' + PAGE_HEADERS.join(',.') + ')::before{content:none!important}',
+	'body.qm-app #view :is(.' + PAGE_HEADERS.join(',.') + ') :is(h2,.qm-page-title-text,.qm-term-title,.mt-diag-title,.mtconn-title){',
+	'color:var(--qm-text)!important;-webkit-text-fill-color:currentColor!important;background:none!important;text-shadow:none!important}',
+	'body.qm-app #view :is(.' + PAGE_HEADERS.join(',.') + ') :is(p,[class$="-sub"],[class$="-kicker"],[class$="-eyebrow"]){',
+	'color:var(--qm-text-muted)!important;-webkit-text-fill-color:currentColor!important;text-shadow:none!important}',
+	'body.qm-app #view :is(.qm-page-title-icon,.mt-card-title svg){color:var(--qm-accent)!important;stroke:currentColor!important}',
+	'body.qm-app #view :is(.mt-net-badge,.mtconn-badge,.mt-diag-badge):not(.off){background:var(--qm-surface-2)!important;color:var(--qm-text)!important;border-color:var(--qm-border)!important}',
+	'body.qm-app #view .mt-net-badge.off{color:var(--qm-danger)!important;background:var(--qm-danger-soft)!important}',
+	'body.qm-app #view :is(.btn,.qm-btn,.mt5700-btn,.mtconn-btn,.mt-sys-btn,.mt-sms-btn){',
+	'border-radius:var(--fm-radius-sm,var(--qm-radius-xs))!important;box-shadow:none!important;font-family:inherit}',
+	'body.qm-app #view :is(.cbi-button-apply,.cbi-button-action,.qm-btn-primary,.mt5700-btn-primary,.mtconn-btn-primary,.mt-sys-btn-primary,.mt-sms-btn-primary):not(.cbi-button-negative):not(.cbi-button-remove){',
+	'background:var(--qm-accent)!important;color:var(--fm-card-solid,var(--qm-on-accent))!important;border-color:var(--qm-accent)!important}',
+	'body.qm-app #view :is(.cbi-button-apply,.cbi-button-action,.qm-btn-primary):enabled:hover{filter:brightness(.92)}'
+].join('');
+
+/* Keep nested groups flat and use the same text colors as LuCI. */
+var CSS_DETAILS = [
+	'body.qm-app #view{--qm-field:var(--fm-card-solid,var(--background-color-high,var(--qm-surface)));',
+	'--qm-tint:color-mix(in srgb,var(--qm-accent) 15%,var(--qm-field));',
+	'--qm-muted:color-mix(in srgb,var(--qm-text) 75%,var(--qm-field));',
+	'--mt5700-text-secondary:var(--qm-muted);--mt5700-text-muted:var(--qm-muted);',
+	'--mt5700-subtle-bg:var(--qm-surface-2);--mt5700-border-subtle:var(--qm-border);--qm-text-muted:var(--qm-muted)}',
+	'body.qm-app #view :is(.mt-net-card,.mt-adv-card,.mt-system-card,.mtconn-card,.mt-diag-card,.mt-ui-card,.mt-card) ',
+	':is(.mt-ui-card,.mt-control-card,.mt-locksum,.mt-system-maint-tools,.mt-system-temp-box,.mtconn-fact-card,.mt-info-card,.mt-lock-cell-card,.qm-glass-card,.qm-topology-node,.mt-card,.mt-control-state-current){',
+	'background:transparent!important;box-shadow:none!important;border:0!important;border-radius:0!important;',
+	'backdrop-filter:none!important;-webkit-backdrop-filter:none!important;transform:none!important}',
+	'body.qm-app #view .mt-net-card>.mt-control-grid>.mt-ui-card{padding:12px 0!important;border-top:1px solid var(--qm-border)!important}',
+	'body.qm-app #view :is(.mt-card-title,.mt-control-section-head h3,.mt-control-card h3,.mt-system-temp-val,.mtconn-state,.mt-diag-title,.mt-net-row strong,.mt-gauge-val,.mtconn-fact-value,.mt-ui-card h4,.mt-control-row strong,.mt-system-row strong){',
+	'color:var(--qm-text)!important;-webkit-text-fill-color:currentColor!important}',
+	'body.qm-app #view :is(.mt-system-temp-desc,.mt-net-metric-label,.mt-control-desc,.mt-control-section-head p,.mt-control-note,.mt-net-row span:first-child,.mt-system-row span:first-child,.mtconn-fact-label,.qm-topology-sub){',
+	'color:var(--qm-muted)!important;-webkit-text-fill-color:currentColor!important}',
+	'body.qm-app #view :is(.mtconn-state.online,.mt-badge-online){background:var(--qm-ok-soft)!important;color:var(--qm-text)!important}',
+	'body.qm-app #view :is(input[type=text],input[type=number],input[type=password],input[type=tel],select,textarea:not(.qmodem-generic-output)){',
+	'background:var(--qm-field)!important;color:var(--qm-text)!important;border-color:var(--qm-border-strong)!important;-webkit-text-fill-color:currentColor!important}',
+	'body.qm-app #view :is(input,textarea)::placeholder{color:var(--qm-muted)!important;opacity:1;-webkit-text-fill-color:currentColor!important}',
+	'body.qm-app #view select option{color:var(--qm-text);background:var(--qm-field)}',
+	'body.qm-app #view .btn:not([class*="cbi-button-"]):not(.btn-primary):not(.btn-danger){color:var(--qm-text)!important;background:var(--qm-field)!important;border-color:var(--qm-border)!important}',
+	'body.qm-app #view .mt5700-sms-shell{--sms-text:var(--qm-text);--sms-line:var(--qm-border);--sms-muted:var(--qm-muted);--sms-soft:var(--qm-muted);',
+	'--sms-blue:var(--qm-accent);--sms-blue-deep:var(--qm-accent-2);--sms-selected:var(--qm-tint);--sms-bubble-in:var(--qm-field);',
+	'--sms-bg:var(--qm-field);--sms-panel:var(--qm-field);--sms-side:var(--qm-surface-2);color:var(--qm-text)!important}',
+	'body.qm-app #view .mt5700-sms-layout{overflow:hidden;gap:0!important}',
+	'body.qm-app #view .mt5700-sms-shell :is(.mt5700-sms-chat,.mt5700-sms-side,.mt5700-sms-side-head,.mt5700-sms-chat-head,.mt5700-sms-convs,.mt5700-sms-side-foot,.mt5700-sms-filters,.mt5700-sms-composer,.mt5700-sms-msgs){',
+	'background:transparent!important;border-color:var(--qm-border)!important;box-shadow:none!important;border-radius:0!important;backdrop-filter:none!important;color:var(--qm-text)!important}',
+	'body.qm-app #view .mt5700-sms-shell .mt5700-sms-side{background:color-mix(in srgb,var(--qm-field) 68%,transparent)!important}',
+	'@media(min-width:821px){body.qm-app #view .mt5700-sms-side{border-right:1px solid var(--qm-border)!important}}',
+	'body.qm-app #view .mt5700-sms-shell .mt5700-sms-msgs{background:color-mix(in srgb,var(--qm-field) 45%,transparent)!important}',
+	'body.qm-app #view .mt5700-sms-shell :is(h2,h3,strong,.mt5700-sms-conv-name,.mt5700-sms-back){color:var(--qm-text)!important;-webkit-text-fill-color:currentColor!important}',
+	'body.qm-app #view .mt5700-sms-shell :is(.mt5700-sms-conv-time,.mt5700-sms-conv-preview,.mt5700-sms-storage,.mt5700-sms-channel,.mt5700-sms-time,.mt5700-sms-search){color:var(--qm-muted)!important}',
+	'body.qm-app #view .mt5700-sms-shell :is(.mt5700-sms-conv,.mt5700-sms-filters button,.mt5700-sms-back){color:var(--qm-text)!important;background:transparent!important;box-shadow:none!important}',
+	'body.qm-app #view .mt5700-sms-shell :is(.mt5700-sms-conv,.mt5700-sms-filters button):hover{background:var(--qm-accent-soft)!important}',
+	'body.qm-app #view .mt5700-sms-shell :is(.mt5700-sms-conv.active,.mt5700-sms-filters button.active){background:var(--qm-tint)!important;box-shadow:inset 3px 0 var(--qm-accent)!important}',
+	'body.qm-app #view .mt5700-sms-shell :is(.mt5700-sms-time,.mt5700-sms-conv-time,.mt5700-sms-storage){opacity:1!important;font-size:11.5px}',
+	'body.qm-app #view .mt5700-sms-shell .mt5700-sms-search:focus-within{outline:2px solid var(--qm-accent);outline-offset:1px}',
+	'body.qm-app #view .mt5700-sms-shell .mt5700-sms-composer textarea{border:1px solid var(--qm-border-strong)!important}',
+	'body.qm-app #view .mt5700-sms-shell .mt5700-sms-composer textarea:focus{border-color:var(--qm-accent)!important}',
+	'body.qm-app #view .mt5700-sms-shell .mt5700-sms-search{background:var(--qm-field)!important;border-color:var(--qm-border)!important}',
+	'body.qm-app #view .mt5700-sms-shell .mt5700-sms-search input{border:0!important;box-shadow:none!important;background:transparent!important}',
+	'body.qm-app #view .mt5700-sms-shell .mt5700-sms-bubble{background:var(--qm-field)!important;color:var(--qm-text)!important;box-shadow:none!important;border:1px solid var(--qm-border)!important}',
+	'body.qm-app #view .mt5700-sms-shell .outgoing .mt5700-sms-bubble{background:var(--qm-tint)!important;border-color:var(--qm-accent-border)!important}',
+	'body.qm-app #view .mt5700-sms-shell .mt5700-sms-del{background:transparent!important;color:var(--qm-muted)!important}',
+	'body.qm-app #view .mt5700-sms-shell .mt5700-sms-del:hover{color:var(--qm-danger)!important}',
+	'body.qm-app #view .mt5700-sms-shell :is(.mt5700-sms-send,.mt5700-sms-mark){background:var(--qm-accent)!important;color:var(--fm-card-solid,var(--qm-on-accent))!important;box-shadow:none!important}'
+].join('');
+
+/* One spacing scale per view. Keep table scrolling and form actions local. */
+var CSS_LAYOUT = [
+	'body.qm-app #view .qmodem-generic-live{--qm-space:clamp(12px,1.2vw,18px);--qm-pad:clamp(14px,1.6vw,22px);min-width:0;max-width:100%}',
+	'#view .qmodem-generic-live :is(.mt-net,.mt-hardware,.mt-system,.mt-diag-page,.mtconn-page,.mt-terminal,.mt-ui-page){',
+	'gap:var(--qm-space);margin:0 auto;padding-bottom:var(--qm-space);font-family:inherit}',
+	'#view .qmodem-generic-live :is(.mt-net,.mt-hardware,.mt-system,.mt-diag-page,.mtconn-page,.mt-terminal,.mt-ui-page)>:is(section,details,.mt-net-grid,.mt-net-metrics,.mt-system-grid,.mt-control-grid,.mtconn-facts,.mt-modem-bar){margin-block:0!important;min-width:0}',
+	'#view .qmodem-generic-live :is(.mt-net-grid,.mt-control-grid,.mt-net-metrics,.mt-system-grid,.mtconn-facts){gap:var(--qm-space)!important}',
+	'#view .qmodem-generic-live :is(.mt-net-card,.mt-ui-card,.mt-system-card,.mt-adv-card,.mt-diag-card,.mtconn-card,.mt-terminal-card){padding:var(--qm-pad)}',
+	'#view .qmodem-generic-live :is(.' + PAGE_HEADERS.join(',.') + '){gap:12px;flex-wrap:wrap;min-width:0}',
+	'#view .qmodem-generic-live :is(.' + PAGE_HEADERS.join(',.') + ')>div:first-child{min-width:0;max-width:100%;overflow-wrap:anywhere}',
+	'#view .qmodem-generic-live :is(.mt-control-section-head,.mtconn-sec-head,.mt-card-head,.mt-net-metric-head){gap:8px;flex-wrap:wrap;align-items:center}',
+	'#view .qmodem-generic-live :is(.mt-card-title,.mt-control-section-head h3,.mt-control-card h3,.mtconn-sec-title){font-size:15px;font-weight:700;line-height:1.45;white-space:normal;overflow-wrap:anywhere}',
+	'#view .qmodem-generic-live :is(.mt-card-title,.mt-control-section-head){margin-bottom:12px}',
+	'#view .qmodem-generic-live :is(.mt-control-desc,.mt-net-sub,.mt-control-section-head p,.mt-system-sub,.mtconn-sub,.mt-diag-sub){font-size:12.5px;line-height:1.6;overflow-wrap:anywhere}',
+	'#view .qmodem-generic-live :is(.mt-net-row,.mt-system-row,.mtconn-kv-row,.mt-info-row){gap:12px;line-height:1.5;padding-block:10px;font-size:13px;font-variant-numeric:tabular-nums;border-color:var(--qm-border)}',
+	'#view .qmodem-generic-live :is(.mt-net-row,.mt-system-row,.mtconn-kv-row,.mt-info-row)>:is(span,strong,div){min-width:0;overflow-wrap:anywhere;word-break:normal}',
+	'#view .qmodem-generic-live :is(.mt-control-grid,.mt-net-grid,.mt-system-grid,.mtconn-facts)>*{min-width:0}',
+	'#view .qmodem-generic-live .mt-net-metric-card{padding:16px 12px;justify-content:space-between}',
+	'#view .qmodem-generic-live .mt-net-metric-head{min-height:36px;margin-bottom:6px}',
+	'#view .qmodem-generic-live .mt-net-metric-label{flex:1 1 90px;text-align:left;line-height:1.45;font-size:12px;white-space:normal}',
+	'.qm-light #view .mt-net-qual.excellent{color:#056244}.qm-dark #view .mt-net-qual.excellent{color:#69e4ba}',
+	'.qm-light #view .mt-net-qual.good{color:#14569d}.qm-dark #view .mt-net-qual.good{color:#93cbff}',
+	'.qm-light #view .mt-net-qual.fair{color:#814200}.qm-dark #view .mt-net-qual.fair{color:#ffd080}',
+	'.qm-light #view .mt-net-qual.weak{color:#a32633}.qm-dark #view .mt-net-qual.weak{color:#ffadb4}',
+	'#view .qmodem-generic-live .mt-net-metric-card>span:last-child{font-size:12px!important;line-height:1.5}',
+	'#view .qmodem-generic-live .mt-net-metrics:has(>.mt-net-metric-card:nth-child(3):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}',
+	'@media(max-width:680px){#view .qmodem-generic-live .mt-net-metrics>.mt-net-metric-card:only-child{grid-column:1/-1}}',
+	'#view .qmodem-generic-live .mt-net-qual{flex:none;white-space:nowrap;font-size:11px;line-height:1.45}',
+	'#view .qmodem-generic-live :is(.mt-net-badge,.mtconn-state,.mt-diag-badge){max-width:100%;white-space:normal;overflow-wrap:anywhere}',
+	'#view .qmodem-generic-live .mt-band-option{transition:background-color .12s,border-color .12s}',
+	'#view .qmodem-generic-live .mt-band-option.checked::after{content:"";position:absolute;right:5px;top:5px;width:4px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}',
+	'#view .qmodem-generic-live .mt-band-option input{width:1px;height:1px;position:absolute;opacity:0}',
+	'#view .qmodem-generic-live .mt-band-heading p{line-height:1.6;font-size:12px!important;overflow-wrap:anywhere}',
+	'#view .qmodem-generic-live .mt-locksum{padding:0!important}',
+	'#view .qmodem-generic-live .mt-locksum-chips{gap:5px;flex-wrap:wrap}',
+	'#view .qmodem-generic-live .mt-locksum-chip{font-variant-numeric:tabular-nums;min-width:28px;justify-content:center}',
+	'#view .qmodem-generic-live .btn{max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.4;min-height:34px}',
+	'#view .qmodem-generic-live :is(button,input,textarea,select,a):focus-visible{outline:2px solid var(--qm-accent)!important;outline-offset:2px}',
+	'#view .qmodem-generic-live :is(button,select):disabled{cursor:not-allowed;opacity:.65}',
+	'#view .qmodem-generic-live :is(select,textarea,input:not([type=checkbox]):not([type=radio])){max-width:100%;min-width:0;box-sizing:border-box}',
+	'#view .qmodem-generic-live :is(.mt5700-sms-conv-copy,.mt5700-sms-chat-copy,.mt5700-sms-composer>div){min-width:0}',
+	'#view .qmodem-generic-live .mt5700-sms-bubble{overflow-wrap:anywhere;line-height:1.55}',
+	'#view .qmodem-generic-live .mt5700-sms-filters button.active{box-shadow:none!important;background:var(--qm-tint)!important;color:var(--qm-text)!important;font-weight:700}',
+	'#view .qmodem-generic-live .mt5700-sms-time{font-variant-numeric:tabular-nums}',
+	'@media(max-width:680px){',
+	'#view .qmodem-generic-live .btn{min-height:40px}',
+	'#view .qmodem-generic-live .mt-net-metrics{grid-template-columns:repeat(2,minmax(0,1fr))!important}',
+	'#view .qmodem-generic-live .mt-net-metric-card{padding:12px 8px!important}',
+	'#view .qmodem-generic-live .mt-net-metric-head{flex-direction:column;gap:5px;justify-content:flex-start}',
+	'#view .qmodem-generic-live .mt-net-metric-label{flex:none;min-height:34px;text-align:center}',
+	'#view .qmodem-generic-live .mt-gauge-svg-box{max-width:100%}',
+	'#view .qmodem-generic-live .mt5700-sms-bubble{max-width:78%}',
+	'#view .qmodem-generic-live .mt-band-heading>div:last-child{width:100%;justify-content:flex-end}',
+	'#view .qmodem-generic-live .mt-band-heading>div:last-child>:first-child{margin-right:auto}',
+	'#view .qmodem-generic-live :is(.mt-net-row,.mt-system-row,.mtconn-kv-row){font-size:12px;gap:8px}',
+	'#view .qmodem-generic-live h2.qm-page-title{font-size:20px!important}}',
+	'@media(max-width:350px){#view .qmodem-generic-live .mt-net-metrics{grid-template-columns:1fr!important}}',
+	'@media(prefers-reduced-motion:reduce){#view .qmodem-generic-live :is(.qm-enter,.mt-band-option,.btn,.qm-topology-link)::after,#view .qmodem-generic-live :is(.qm-enter,.mt-band-option,.btn,.qm-topology-link){transition:none!important;animation:none!important}}'
+].join('');
+
+var QM_CSS = [ CSS_TOKENS, CSS_BASE, CSS_COMPONENTS, CSS_LEGACY, CSS_ENTER, CSS_TOPOLOGY, CSS_RESPONSIVE, CSS_NAV_TABS, CSS_PAGE_TITLES, CSS_LUCI, CSS_BOOTSTRAP, CSS_SURFACES, CSS_DETAILS, CSS_LAYOUT ].join('\n');
 
 /* ------------------------------------------------------------------ */
 /* 6) 运行时：注入 + 明暗探测                                            */
 /* ------------------------------------------------------------------ */
 
 var STYLE_ID = 'qm-ui-theme';
-var APPEARANCE_KEY = 'qmodem-generic-appearance';
-var appearanceCache = null;
-
-function normalizeAppearance(value) {
-	value = value && typeof value === 'object' ? value : {};
-	function hex(v, fallback) { return typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : fallback; }
-	return {
-		palette: PALETTES.some(function(p) { return p.id === value.palette; }) ? value.palette : 'ocean',
-		tone: [ 'auto', 'light', 'dark' ].indexOf(value.tone) !== -1 ? value.tone : 'auto',
-		customStart: hex(value.customStart, '#0755a8'),
-		customEnd: hex(value.customEnd, '#087f70')
-	};
-}
-
-function getAppearance() {
-	if (!appearanceCache) {
-		var saved;
-		try { saved = JSON.parse(window.localStorage.getItem(APPEARANCE_KEY)); } catch (e) { /* 浏览器禁用存储时使用默认配色 */ }
-		appearanceCache = normalizeAppearance(saved);
-	}
-	return Object.assign({}, appearanceCache);
-}
-
-function setAppearance(value) {
-	appearanceCache = normalizeAppearance(value);
-	var persisted = false;
-	try {
-		window.localStorage.setItem(APPEARANCE_KEY, JSON.stringify(appearanceCache));
-		persisted = true;
-	} catch (e) { /* 当前页面仍可立即应用 */ }
-	apply();
-	return persisted;
-}
-
 function injectOnce() {
 	if (typeof document === 'undefined' || !document.createElement)
 		return;
@@ -729,6 +833,10 @@ function luminance(value) {
 /* 明暗探测：① 主题变量 → ② body 背景计算色 → ③ 系统偏好。
  * 主题自带变量始终优先，探测结果只决定内置 fallback 调色板。 */
 function detectTone() {
+	if (typeof document !== 'undefined' && document.documentElement.getAttribute) {
+		var mode = document.documentElement.getAttribute('data-darkmode');
+		if (mode === 'true' || mode === 'false') return mode === 'true' ? 'dark' : 'light';
+	}
 	var dark = false, decided = false;
 	try {
 		var root = window.getComputedStyle(document.documentElement);
@@ -819,46 +927,56 @@ function ensureNavTabIcons() {
 }
 
 
-/* MT5700 Soft Anime Global Wallpaper Layer */
-function mountGlobalBg() {
-	if (typeof document === 'undefined' || document.getElementById('mt5700-global-bg')) return;
-	var layer = document.createElement('div');
-	layer.id = 'mt5700-global-bg';
-
-	var base = '/luci-static/resources/qmodem-generic/bg/';
-	var isDark = function() {
-		var root = document.documentElement;
-		return root && (root.classList.contains('at-dark') || root.getAttribute('data-at-theme') === 'dark');
-	};
-	var variant = function() { return isDark() ? 'dark' : 'light'; };
-	var mk = function(cls, kind) {
-		var img = document.createElement('img');
-		img.className = 'mt-bg-char ' + cls;
-		img.alt = '';
-		img.setAttribute('data-kind', kind);
-		img.src = base + 'character-' + kind + '-' + variant() + '.webp';
-		layer.appendChild(img);
-		return img;
-	};
-	var pc = mk('mt-bg-pc', 'pc');
-	var mobile = mk('mt-bg-mobile', 'mobile');
-
-	var rand = function(a, b) { return a + Math.random() * (b - a); };
-	var chars = layer.querySelectorAll('.mt-bg-char');
-	for (var i = 0; i < chars.length; i++) {
-		var el = chars[i];
-		el.style.right = rand(0, 3).toFixed(1) + 'vw';
-		el.style.bottom = rand(-2, 2).toFixed(1) + 'vh';
-		el.style.transform = 'rotate(' + rand(-5, 5).toFixed(1) + 'deg)';
-		el.style.opacity = rand(0.82, 0.96).toFixed(2);
+// Read one native LuCI surface on theme changes, never on modem polling.
+var toneObserver, surfaceKey;
+function syncSurface() {
+	var body = document.body;
+	var probe = document.createElement('div');
+	probe.className = body.classList.contains('qm-furina') ? 'fm-card' :
+		body.classList.contains('qm-bootstrap') ? 'ifacebox' : 'cbi-section-node';
+	probe.setAttribute('aria-hidden', 'true');
+	probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;animation:none!important;transition:none!important';
+	probe.textContent = ' ';
+	body.appendChild(probe);
+	try {
+		var style = window.getComputedStyle(probe);
+		var values = {
+			bg: style.backgroundColor + ' ' + style.backgroundImage,
+			blur: style.backdropFilter || style.webkitBackdropFilter || 'none',
+			border: style.borderTop,
+			radius: style.borderTopLeftRadius,
+			shadow: style.boxShadow
+		};
+		Object.keys(values).forEach(function(key) {
+			body.style.setProperty('--qm-native-' + key, values[key]);
+		});
+	} finally {
+		probe.remove();
 	}
+}
 
-	(document.body || document.documentElement).appendChild(layer);
+function syncTone() {
+	var body = document.body;
+	if (!body) return;
+	var dark = detectTone() === 'dark';
+	body.classList.add('qm-app');
+	// Bootstrap and Furina both use data-darkmode. Identify the palette separately.
+	var root = window.getComputedStyle(document.documentElement);
+	var furina = !!root.getPropertyValue('--fm-accent').trim();
+	body.classList.toggle('qm-furina', furina);
+	body.classList.toggle('qm-bootstrap', !furina && !!root.getPropertyValue('--primary-color-high').trim());
+	body.classList.toggle('qm-dark', dark);
+	body.classList.toggle('qm-light', !dark);
+	var key = [dark, furina, root.getPropertyValue('--primary-color-high'),
+		root.getPropertyValue('--fm-liquid-card'), document.documentElement.className].join('|');
+	if (key !== surfaceKey) {
+		syncSurface();
+		surfaceKey = key;
+	}
 }
 
 function apply() {
 	try {
-		/* MT5700 Soft Anime System Integration */
 		if (typeof window !== 'undefined' && !window._qmodem_css_injected) {
 			window._qmodem_css_injected = true;
 			var link = document.createElement('link');
@@ -866,26 +984,23 @@ function apply() {
 			link.href = '/luci-static/resources/qmodem-generic/qmodem.css?v=2.42.8';
 			document.head.appendChild(link);
 		}
-		mountGlobalBg();
 
 		if (typeof document === 'undefined' || !document.createElement)
 			return null;
 		injectOnce();
 		ensureNavTabIcons();
-		var body = document.body || document.documentElement;
-		if (body && body.classList) {
-			var appearance = getAppearance();
-			var tone = appearance.tone === 'auto' ? detectTone() : appearance.tone;
-			body.classList.add('qm-app');
-			body.classList.remove('qm-light');
-			body.classList.remove('qm-dark');
-			body.classList.add('qm-' + tone);
-			body.setAttribute('data-qm-palette', appearance.palette);
-			body.setAttribute('data-qm-tone', appearance.tone);
-			if (body.style && body.style.setProperty) {
-				body.style.setProperty('--qm-custom-start', appearance.customStart);
-				body.style.setProperty('--qm-custom-end', appearance.customEnd);
+		syncTone();
+		if (!toneObserver && typeof MutationObserver !== 'undefined') {
+			toneObserver = new MutationObserver(syncTone);
+			if (window.matchMedia) {
+				['(prefers-reduced-transparency: reduce)', '(max-width: 1023px)'].forEach(function(query) {
+					var media = window.matchMedia(query);
+					if (media.addEventListener) media.addEventListener('change', syncSurface);
+				});
 			}
+			toneObserver.observe(document.documentElement, {
+				attributes: true, attributeFilter: ['data-darkmode', 'data-theme', 'class']
+			});
 		}
 	} catch (e) { /* 忽略 */ }
 	return null;
@@ -1006,9 +1121,6 @@ var API = {
 	css: function() { return QM_CSS; },
 	apply: apply,
 	stylesheet: stylesheet,
-	getAppearance: getAppearance,
-	setAppearance: setAppearance,
-	palettes: function() { return PALETTES.map(function(p) { return Object.assign({}, p); }); },
 	topology: topology,
 	pageTitle: pageTitle,
 	detectTone: detectTone,

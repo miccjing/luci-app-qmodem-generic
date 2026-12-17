@@ -8,11 +8,11 @@
 var E = controls.element;
 
 /*
- * 高级设置 — 外观配色、硬件连接、能力诊断与专有设置。
+ * 高级设置 — 硬件连接、能力诊断与专有设置。
  * 数据与动作全部经由 QModem 的 `qmodem` ubus 对象（由 qmodem-generic.controls 封装）：
  *    get_disabled_features / get_reboot_caps / get_at_cfg / get_copyright /
  *    base_info / get_copyright
- * 外观仅保存于浏览器；专有硬件设置仍经 send_at 下发。
+ * 专有硬件设置经 send_at 下发。
  */
 
 function guard(promise, label, errors) {
@@ -265,55 +265,6 @@ return view.extend({
 			{ title: _('QModem 管理服务'), sub: _('指令交互与通道管理') },
 			{ title: _('蜂窝通信模组'), sub: _('移动网络接入') }
 		]);
-	},
-
-	appearanceCard: function() {
-		var appearance = theme.getAppearance();
-		var tone = controls.select([
-			[ 'auto', _('跟随系统主题') ], [ 'light', _('浅色') ], [ 'dark', _('深色') ]
-		], appearance.tone);
-		tone.setAttribute('aria-label', _('明暗模式'));
-		var status = E('p', { 'class': 'qm-appearance-status', 'role': 'status' },
-			_('选择后立即生效，并记住当前浏览器的选择。'));
-		var buttons = [];
-		var start = E('input', { 'type': 'color', 'value': appearance.customStart, 'aria-label': _('渐变起始颜色') });
-		var end = E('input', { 'type': 'color', 'value': appearance.customEnd, 'aria-label': _('渐变结束颜色') });
-		function save() {
-			appearance.tone = tone.value;
-			appearance.customStart = start.value;
-			appearance.customEnd = end.value;
-			var persisted = theme.setAppearance(appearance);
-			buttons.forEach(function(button) {
-				var selected = button.getAttribute('data-palette') === appearance.palette;
-				button.classList.toggle('is-selected', selected);
-				button.setAttribute('aria-pressed', String(selected));
-			});
-			status.textContent = persisted ? _('外观设置已保存到当前浏览器。') : _('外观已应用，当前浏览器未允许保存设置。');
-		}
-		function saveColors() { appearance.palette = 'custom'; save(); }
-		buttons = theme.palettes().map(function(palette) {
-			return E('button', {
-				'type': 'button', 'class': 'qm-palette-option' + (appearance.palette === palette.id ? ' is-selected' : ''),
-				'data-palette': palette.id, 'aria-pressed': String(appearance.palette === palette.id),
-				'style': '--qm-preview-gradient:' + palette.gradient,
-				'click': function() { appearance.palette = palette.id; save(); }
-			}, [
-				E('span', { 'class': 'qm-palette-swatch', 'aria-hidden': 'true' }),
-				E('strong', {}, _(palette.name)), E('small', {}, _(palette.sub))
-			]);
-		});
-		tone.addEventListener('change', save);
-		start.addEventListener('change', saveColors);
-		end.addEventListener('change', saveColors);
-		var card = controls.card(_('外观主题'), _('设置移动网络页面的配色与明暗模式。'), [
-			E('div', { 'class': 'qm-appearance-options', 'role': 'group', 'aria-label': _('页面配色') }, buttons),
-			E('div', { 'class': 'qm-custom-colors' }, [
-				E('label', {}, [ _('渐变起点'), start ]), E('label', {}, [ _('渐变终点'), end ])
-			]),
-			controls.row(_('明暗模式'), tone), status
-		], true);
-		card.classList.add('qm-appearance-card');
-		return card;
 	},
 
 	atRun: function(section, atPort, command, okMessage) {
@@ -826,10 +777,10 @@ return view.extend({
 				E('section', { 'class': 'mt-adv-card mt-hardware-head' }, [
 					E('div', {}, [
 						E('h2', {}, _('高级设置')),
-						E('p', {}, _('外观配色、硬件连接与模组支持库。'))
+						E('p', {}, _('硬件连接与模组支持库。'))
 					])
 				]),
-				this.appearanceCard(),
+
 				E('div', { 'class': 'alert-message warning mt-hardware-warning' },
 					_('未检测到模组（请确认 QModem 已识别该设备）。')),
 				E('section', { 'class': 'mt-control-section' }, [
@@ -878,12 +829,12 @@ return view.extend({
 			/* 顶部 Hero 玻璃卡片 */
 			E('section', { 'class': 'mt-adv-card mt-hardware-head' }, [
 				E('div', {}, [
-					controls.pageTitle('advanced', _('高级设置与外观')),
-					E('p', {}, _('调整页面配色，查看硬件连接与模组支持情况。'))
+					controls.pageTitle('advanced', _('高级设置')),
+					E('p', {}, _('查看硬件连接与模组支持情况。'))
 				])
 			])
 		].concat(warnings).concat([
-			this.appearanceCard(),
+
 
 			/* 硬件连接示意 */
 			E('section', { 'class': 'mt-adv-card mt-adv-topo-card' }, [

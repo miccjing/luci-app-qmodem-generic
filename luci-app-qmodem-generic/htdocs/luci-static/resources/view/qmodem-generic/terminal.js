@@ -83,6 +83,12 @@ return view.extend({
 
 	styleNode: function() {
 		return controls.injectStyleOnce('qm-terminal-style', [
+			'#view .mt-terminal .qm-cmd-group-body{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(min(100%,244px),1fr))!important;grid-auto-rows:1fr;gap:9px!important;align-items:stretch!important}',
+			'#view .mt-terminal .qm-cmd-group-body button.qm-cmd-btn{display:flex!important;box-sizing:border-box;width:100%!important;min-width:0!important;height:auto!important;min-height:54px;margin:0!important;justify-content:center!important;padding:8px 12px!important;white-space:normal!important}',
+			'#view .mt-terminal .qm-cmd-btn span{max-width:100%;white-space:normal!important;overflow-wrap:anywhere}',
+			'body.qm-app #view .mt-terminal .mt-terminal-output-tools button.btn.qm-term-btn-clear{min-width:0!important;width:auto!important;min-height:28px!important;height:28px!important;font-size:12px!important;line-height:18px!important;padding:4px 9px!important;margin:0!important}',
+			'body.qm-app #view .mt-terminal .mt-terminal-output-head #qm-at-output-title{color:#f1f5f9!important}',
+			'body.qm-app #view .mt-terminal .mt-terminal-output-head p{color:#cbd5e1!important}',
 			'.mt-terminal{position:relative;max-width:1220px;margin:0 auto;color:var(--qm-text);padding-bottom:36px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}',
 			'.mt-term-glow1{position:absolute;top:-60px;left:10%;width:420px;height:420px;background:var(--qm-glow-a);border-radius:50%;filter:blur(60px);pointer-events:none;z-index:0}',
 			'.mt-term-glow2{position:absolute;top:340px;right:8%;width:380px;height:380px;background:var(--qm-glow-b);border-radius:50%;filter:blur(60px);pointer-events:none;z-index:0}',
@@ -415,13 +421,6 @@ return view.extend({
 				input,
 				this.sendButton,
 				E('button', { 'type': 'button', 'class':'btn', 'click':function() { self.saveCommand(input, saved, output); } }, _('Save command'))
-			]),
-			E('div', { 'class': 'qmodem-generic-quick' }, [
-				this.quickButton('AT', 'AT', input, output),
-				this.quickButton('ATI', 'ATI', input, output),
-				this.quickButton('SIM', 'AT+CPIN?', input, output),
-				this.quickButton(_('Signal'), 'AT+CSQ', input, output),
-				this.quickButton(_('Operator'), 'AT+COPS?', input, output)
 			]),
 			/* QModem 官方快捷命令（get_at_cfg.cmds，随固件语言与模组平台变化）。
 			   33+ 条按钮平铺过长，改为按语义分组的折叠面板，默认全部收起。 */

@@ -266,7 +266,7 @@ var callSetSimSlot = rpc.declare({ object: 'qmodem', method: 'set_sim_slot', par
 var callDoReboot = rpc.declare({ object: 'qmodem', method: 'do_reboot', params: ['config_section', 'params'], expect: { }, nobatch: true, reject: true });
 var callClearDialLog = rpc.declare({ object: 'qmodem', method: 'clear_dial_log', params: ['config_section'], expect: { }, nobatch: true, reject: true });
 var callClearStats = rpc.declare({ object: 'qmodem', method: 'clear_stats', params: ['config_section'], expect: { }, nobatch: true, reject: true });
-var callSetTrafficResetSchedule = rpc.declare({ object: 'qmodem', method: 'set_traffic_reset_schedule', params: ['config_section', 'params'], expect: { }, nobatch: true, reject: true });
+var callSetTrafficResetSchedule = rpc.declare({ object: 'qmodem', method: 'set_traffic_reset_schedule', params: ['config_section', 'enabled', 'reset_type', 'hour', 'day'], expect: { }, nobatch: true, reject: true });
 var callSetNeighborCell = rpc.declare({ object: 'qmodem', method: 'set_neighborcell', params: ['config_section', 'params'], expect: { }, nobatch: true, reject: true });
 var callSetSmsStorage = rpc.declare({ object: 'qmodem', method: 'set_sms_storage', params: ['config_section', 'storage'], expect: { }, nobatch: true, reject: true });
 var callModemDial = rpc.declare({ object: 'qmodem', method: 'modem_dial', params: ['config_section'], expect: { }, nobatch: true, reject: true });
@@ -1271,10 +1271,11 @@ function normalizeAtResult(raw) {
 	return raw && typeof raw === 'object' && !Array.isArray(raw) ? Object.assign({}, raw, { response: text }) : raw;
 }
 
-/* 发送 AT 命令。atPort 可为空，由 QModem 自行选择默认端口。 */
+/* 发送 AT 命令。后端要求显式传递端口，未指定时使用当前模组的配置。 */
 function sendAt(section, atPort, command, useUbus) {
 	var params = { at: command };
-	if (atPort) params.port = atPort;
+	params.port = atPort || uci.get('qmodem', section, 'at_port');
+	if (!params.port) return Promise.reject(new Error(_('当前模组没有可用的 AT 端口。')));
 	if (useUbus !== undefined && useUbus !== null) params.use_ubus_flag = isEnabled(useUbus) ? '1' : '0';
 	return withTimeoutReject(callSendAt(section, params), 30000, _('AT command timed out')).then(normalizeAtResult);
 }
@@ -1335,7 +1336,12 @@ function clearStats(section) {
 	return withTimeoutReject(callClearStats(section), 60000, _('Clearing counters timed out')).then(function(res) { return requireSuccess(res, _('清零流量计数')); });
 }
 function setTrafficResetSchedule(section, params) {
-	return withTimeoutReject(callSetTrafficResetSchedule(section, params), 60000, _('Saving schedule timed out')).then(function(res) { return requireSuccess(res, _('保存流量清零计划')); });
+	if (!params || !/^(0|1|true|false)$/.test(String(params.enabled)) ||
+		!['daily', 'monthly'].includes(params.reset_type) ||
+		!/^([0-9]|1[0-9]|2[0-3])$/.test(String(params.hour)) ||
+		!/^([1-9]|[12][0-9]|3[01])$/.test(String(params.day)))
+		return Promise.reject(new Error(_('请检查流量清零计划的开关、周期、小时和日期。')));
+	return withTimeoutReject(callSetTrafficResetSchedule(section, isEnabled(params.enabled), params.reset_type, Number(params.hour), Number(params.day)), 60000, _('Saving schedule timed out')).then(function(res) { return requireSuccess(res, _('保存流量清零计划')); });
 }
 function setNeighborCell(section, params) {
 	return withTimeoutReject(callSetNeighborCell(section, params), 120000, _('Neighbour cell request timed out')).then(function(res) { return requireSuccess(res, _('锁小区')); });

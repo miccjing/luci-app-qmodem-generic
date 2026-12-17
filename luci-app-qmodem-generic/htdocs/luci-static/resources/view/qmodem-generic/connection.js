@@ -1,5 +1,7 @@
 'use strict';
 'require view';
+'require qmodem-generic.monitor as monitor';
+'require qmodem-generic.theme as theme';
 'require form';
 'require uci';
 'require ui';
@@ -146,7 +148,7 @@ return view.extend({
 			'.mtconn-state.online{color:#fff;background:rgba(16,185,129,0.3);border-color:rgba(16,185,129,0.5)}',
 			'.mtconn-state.online .mtconn-dot{background:#10b981;box-shadow:0 0 10px #10b981;animation:qmConnPulse 2s infinite}',
 			'@keyframes qmConnPulse{0%{box-shadow:0 0 0 0 rgba(16,185,129,0.7)}70%{box-shadow:0 0 0 10px rgba(16,185,129,0)}100%{box-shadow:0 0 0 0 rgba(16,185,129,0)}}',
-			'.mtconn-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px;margin-bottom:18px}',
+			'.mtconn-facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:18px}',
 			'.mtconn-fact-card{display:flex;align-items:center;gap:14px;padding:16px 20px;border-radius:18px;background:var(--qm-glass);border:1px solid var(--qm-glass-border);box-shadow:var(--qm-shadow)}',
 			'.mtconn-fact-icon{width:42px;height:42px;border-radius:14px;background:var(--qm-glass-inner);border:1px solid var(--qm-glass-inner-border);display:flex;align-items:center;justify-content:center;color:var(--qm-accent);flex-shrink:0;box-shadow:0 2px 8px rgba(0,114,245,0.08)}',
 			'.mtconn-fact-label{font-size:11px;color:var(--qm-text-muted);font-weight:700;letter-spacing:0.02em;text-transform:uppercase;margin-bottom:3px}',
@@ -155,9 +157,6 @@ return view.extend({
 			'.mtconn-topo-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}',
 			'.mtconn-topo-title{font-size:15px;font-weight:800;color:var(--qm-text);display:flex;align-items:center;gap:8px}',
 			'.mtconn-topo-sub{font-size:11.5px;color:var(--qm-text-muted)}',
-			'.mtconn-topo-svg{width:100%;height:100px;display:block}',
-			'@keyframes qmStreamFlow{to{stroke-dashoffset:-36}}',
-			'.qm-stream-line{stroke-dasharray:8,6;animation:qmStreamFlow 1.5s linear infinite}',
 			'.mtconn-actions-bar{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:18px}',
 			'.mtconn-btn{display:inline-flex;align-items:center;gap:8px;padding:10px 22px;border-radius:14px;font-size:13px;font-weight:750;cursor:pointer;transition:all .2s cubic-bezier(.16,1,.3,1);border:1px solid var(--qm-glass-inner-border);background:var(--qm-glass-inner);color:var(--qm-text)}',
 			'.mtconn-btn:hover{background:#fff;transform:translateY(-1px);box-shadow:0 4px 14px rgba(22,34,64,0.06)}',
@@ -221,59 +220,6 @@ return view.extend({
 
 	sessionRow: function(label, value) {
 		return controls.dataRow(label, value, 'mtconn-kv-row', 'mtconn-kv-label', 'mtconn-kv-val');
-	},
-
-	/* 动态 SVG 网络数据通路与拨号隧道图 */
-	renderSvgDataTunnel: function(res, connected) {
-		var iface = res.iface || 'wwan0';
-		var strokeColor = connected ? '#0072f5' : '#94a3b8';
-		var streamLineClass = connected ? 'qm-stream-line' : '';
-		var statusText = connected ? _('Active · Cellular Data Link') : _('Disconnected · Standby');
-		var dotColor = connected ? '#10b981' : '#94a3b8';
-
-		var svgStr = [
-			'<svg class="mtconn-topo-svg" viewBox="0 0 540 86">',
-			'  <defs>',
-			'    <linearGradient id="qmTunnelGrad" x1="0%" y1="0%" x2="100%" y2="0%">',
-			'      <stop offset="0%" stop-color="#0072f5"/>',
-			'      <stop offset="50%" stop-color="#10b981"/>',
-			'      <stop offset="100%" stop-color="#0ea5e9"/>',
-			'    </linearGradient>',
-			'    <filter id="qmNodeGlow" x="-20%" y="-20%" width="140%" height="140%">',
-			'      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="rgba(22,34,64,0.06)"/>',
-			'    </filter>',
-			'  </defs>',
-			'  <!-- Node 1: WWAN Host Interface -->',
-			'  <g transform="translate(15, 14)" filter="url(#qmNodeGlow)">',
-			'    <rect x="0" y="0" width="125" height="58" rx="14" fill="rgba(255,255,255,0.85)" stroke="rgba(255,255,255,0.95)" stroke-width="1.8"/>',
-			'    <rect x="0" y="0" width="125" height="58" rx="14" fill="none" stroke="rgba(0,114,245,0.15)" stroke-width="1"/>',
-			'    <circle cx="24" cy="29" r="7" fill="#0072f5"/>',
-			'    <text x="40" y="26" font-size="12.5" font-weight="800" fill="#0f172a">' + controls.xmlText(iface) + '</text>',
-			'    <text x="40" y="42" font-size="10" font-weight="600" fill="#64748b">' + _('Host WWAN') + '</text>',
-			'  </g>',
-			'  <!-- Pipeline Link 1 -->',
-			'  <line x1="145" y1="43" x2="195" y2="43" stroke="' + strokeColor + '" stroke-width="3" stroke-linecap="round" class="' + streamLineClass + '"/>',
-			'  <!-- Node 2: QModem Baseband Core Engine -->',
-			'  <g transform="translate(195, 14)" filter="url(#qmNodeGlow)">',
-			'    <rect x="0" y="0" width="150" height="58" rx="14" fill="rgba(255,255,255,0.85)" stroke="rgba(255,255,255,0.95)" stroke-width="1.8"/>',
-			'    <rect x="0" y="0" width="150" height="58" rx="14" fill="none" stroke="rgba(16,185,129,0.2)" stroke-width="1"/>',
-			'    <circle cx="24" cy="29" r="7" fill="' + dotColor + '"/>',
-			'    <text x="40" y="26" font-size="12.5" font-weight="800" fill="#0f172a">QModem Core</text>',
-			'    <text x="40" y="42" font-size="10" font-weight="600" fill="#64748b">' + statusText + '</text>',
-			'  </g>',
-			'  <!-- Pipeline Link 2 -->',
-			'  <line x1="350" y1="43" x2="400" y2="43" stroke="' + strokeColor + '" stroke-width="3" stroke-linecap="round" class="' + streamLineClass + '" style="animation-duration:1.2s;"/>',
-			'  <!-- Node 3: 5G RAN Carrier Gateway -->',
-			'  <g transform="translate(400, 14)" filter="url(#qmNodeGlow)">',
-			'    <rect x="0" y="0" width="125" height="58" rx="14" fill="rgba(255,255,255,0.85)" stroke="rgba(255,255,255,0.95)" stroke-width="1.8"/>',
-			'    <rect x="0" y="0" width="125" height="58" rx="14" fill="none" stroke="rgba(14,165,233,0.2)" stroke-width="1"/>',
-			'    <circle cx="24" cy="29" r="7" fill="#0ea5e9"/>',
-			'    <text x="40" y="26" font-size="12.5" font-weight="800" fill="#0f172a">5G RAN</text>',
-			'    <text x="40" y="42" font-size="10" font-weight="600" fill="#64748b">' + (connected ? 'IPv4 / IPv6' : _('Standby')) + '</text>',
-			'  </g>',
-			'</svg>'
-		].join('');
-		return svgNode(svgStr);
 	},
 
 	addressPanel: function(res) {
@@ -443,11 +389,13 @@ return view.extend({
 	/* qmodem_network 拨号服务管理（官方 rc list + luci setInitAction 接口） */
 	serviceCard: function(res) {
 		var self = this;
-		var svc = res.networkService || {};
-		var known = svc && (svc.running !== undefined || svc.enabled !== undefined) &&
-			Object.keys(svc).length > 0;
-		var running = svc.running === true;
-		var enabled = svc.enabled === true;
+		// rc.list 通常以服务名为键，兼容直接返回状态字段的版本。
+		var result = res.networkService || {};
+		var svc = result.qmodem_network || result;
+		var runningKnown = typeof svc.running === 'boolean';
+		var enabledKnown = typeof svc.enabled === 'boolean';
+		var running = svc.running;
+		var enabled = svc.enabled;
 
 		function serviceAction(label, action) {
 			controls.confirmModal(label,
@@ -491,46 +439,26 @@ return view.extend({
 		globalDialBox.addEventListener('change', toggleGlobalDial);
 
 		var body = [
-			controls.state(_('服务状态'), !known ? _('未检测到（请确认 QModem 已安装）') :
+			controls.state(_('服务状态'), !runningKnown ? _('暂未获取运行状态') :
 				running ? _('运行中') : _('已停止')),
-			controls.state(_('开机自启'), !known ? '--' : enabled ? _('已启用') : _('未启用')),
+			controls.state(_('开机自启'), !enabledKnown ? '--' : enabled ? _('已启用') : _('未启用')),
 			controls.row(_('全局拨号开关（enable_dial）'), globalDialBox)
 		];
 
-		if (known) {
+		if (runningKnown) {
 			body.push(controls.action(_('重启服务'), function() { serviceAction(_('重启服务'), 'restart'); }));
 			if (running)
 				body.push(controls.action(_('停止服务'), function() { serviceAction(_('停止服务'), 'stop'); }));
 			else
 				body.push(controls.action(_('启动服务'), function() { serviceAction(_('启动服务'), 'start'); }));
+		}
+		if (enabledKnown) {
 			body.push(controls.action(enabled ? _('禁用开机自启') : _('启用开机自启'), function() {
 				serviceAction(enabled ? _('禁用开机自启') : _('启用开机自启'), enabled ? 'disable' : 'enable');
 			}));
 		}
 
 		return controls.card(_('拨号服务'), _('qmodem_network 服务与全局拨号开关（写入 /etc/config/qmodem）。'), body);
-	},
-
-	/* qmodem_monitor 网络监测状态（官方 get_monitor_status；未安装时优雅降级） */
-	monitorCard: function(res) {
-		var m = res.monitor || {};
-		var known = m.enabled != null || m.running != null || controls.hasValue(m.phase);
-		var body;
-		if (!known) {
-			body = [ E('div', { 'class': 'mt-control-note' },
-				_('未检测到 qmodem_monitor 网络监测服务。安装 QModem 的 qmodem-monitor 组件后，此处显示断线监测与自动恢复状态。')) ];
-		} else {
-			body = [
-				controls.state(_('监测开关'), m.enabled ? _('已启用') : _('未启用')),
-				controls.state(_('监测进程'), m.running ? _('运行中') : _('未运行')),
-				controls.state(_('阶段'), m.phase),
-				controls.state(_('连通性'), m.connectivity),
-				controls.state(_('失败次数'), m.failures != null ? String(m.failures) : ''),
-				controls.state(_('原因'), m.reason),
-				controls.state(_('恢复策略'), m.profile)
-			];
-		}
-		return controls.card(_('网络监测'), _('断线监测与自动恢复状态（QModem qmodem_monitor）。'), body);
 	},
 
 	/* qmodem-uplink-manager 上联管理状态（官方 qmodem.uplink status） */
@@ -738,7 +666,11 @@ return view.extend({
 							E('div', { 'class': 'mtconn-topo-sub' }, _('主机网卡接口、QModem 驱动核心与移动蜂窝 WAN 实时链路'))
 						])
 					]),
-					self.renderSvgDataTunnel(res, connected)
+					theme.topology([
+						{ title: res.iface || '--', sub: _('网络接口') },
+						{ title: 'QModem', sub: connected ? _('已连接') : _('未连接'), ok: connected },
+						{ title: _('移动网络'), sub: configuredPdp }
+					], [connected, connected])
 				]),
 
 				/* 地址面板与拨号状态 */
@@ -782,7 +714,7 @@ return view.extend({
 				/* 服务与扩展能力：拨号服务管理 / 网络监测 / 上联管理 / 5G LAN */
 				E('div', { 'class': 'mt-control-grid', 'style': 'margin-bottom:16px' }, [
 					self.serviceCard(res),
-					self.monitorCard(res),
+					monitor.card(res),
 					self.uplinkCard(res),
 					self.fiveGLanCard(res)
 				]),
